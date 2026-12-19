@@ -39,6 +39,9 @@ knitr::kable(myfit$gamma,
              digits = 3,
              caption = "Table 2: Estimated copula parameters (PMLE)")
 
+## ----tau----------------------------------------------------------------------
+kendall_tau(myfit)
+
 ## ----betaT, echo = FALSE------------------------------------------------------
 tab <- myfit$betaT
 rownames(tab) <- NULL
@@ -56,6 +59,15 @@ knitr::kable(tab,
              col.names = c("Group", "Estimate", "SE"),
              digits = 3,
              caption = "Table 4: Regression coefficients for death time (PMLE)")
+
+## ----plot-default, fig.width=8, fig.height=4.5--------------------------------
+plot(myfit, var = "g")
+
+## ----plot-combined, fig.width=6, fig.height=5---------------------------------
+plot(myfit, var = "g", panel = "combined")
+
+## ----plot-single, fig.width=6, fig.height=4.5---------------------------------
+plot(myfit, var = "g", panel = "T", linewidth = 0.8)
 
 ## ----mle----------------------------------------------------------------------
 myfit_mle <- MLE4SCR(BMT, time = "T2", death = "T1",
@@ -89,4 +101,16 @@ knitr::kable(comp,
                            "Estimate", "SE"),
              caption = "Table 5: Comparison of PMLE and simultaneous MLE estimates") |>
   kableExtra::add_header_above(c(" " = 1, "PMLE" = 2, "Simultaneous MLE" = 2))
+
+## ----colonscr-data------------------------------------------------------------
+data(colonSCR)
+head(colonSCR[, c("rx", "age", "time_1", "status_1", "time_2", "status_2")])
+
+## ----colonscr-fit-------------------------------------------------------------
+fit_colon <- PMLE4SCR(colonSCR, time = "time_1", death = "time_2",
+                      status_time = "status_1", status_death = "status_2",
+                      T.fmla = ~ rx + age, D.fmla = ~ rx + age,
+                      copula.family = "Clayton",
+                      copula.control = list(formula = ~ 1))
+summary(fit_colon)
 

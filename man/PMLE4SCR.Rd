@@ -35,11 +35,17 @@ PMLE4SCR(
 
 \item{Gfun}{a list of two components \code{T} and \code{D}, both character strings specifying the link function in the semiparametric transformation (SPT) regression model for the non-terminal and terminal event times, respectively: "PH" (proportional hazards as the default value) or "PO" (proportional odds).}
 
-\item{copula.family}{a character string: "Clayton", "Gumbel", "Frank", or "Gaussian" specifying the copula family to be used for the dependence between the bivariate event times.}
+\item{copula.family}{a character string: "Clayton", "Gumbel", "Frank", or "Gaussian" specifying the copula family to be used for the dependence between the bivariate event times.
+For numerical stability, the copula parameter \eqn{\alpha} is
+restricted during estimation to \eqn{(0, 28]} for Clayton,
+\eqn{[1, 17]} for Gumbel, \eqn{[0, 50]} for Frank, and \eqn{(-1, 1)}
+for Gaussian. These bounds correspond to Kendall's \eqn{\tau} of
+at most about 0.93 (Clayton), 0.94 (Gumbel) and 0.92 (Frank);
+estimates close to a bound should be interpreted with caution.}
 
-\item{copula.control}{a list of two components: \code{link} (a character string: "identity", "log", or "log-1", specifying the link function for the regression model of the copula parameter; if \code{link = NULL} (default), the link function will be the default function for the specified copula family: "log" for Clayton, "identity" for Frank, "log-1" for Gumbel, and "tanh" for Gaussian), and \code{formula} (an object of class \code{\link[stats]{formula}}: a symbolic description of the regression model to be fitted for the copula parameter under the specified link function; if \code{formula = ~ 1} (default), the copula parameter is a constant)}
+\item{copula.control}{a list of two components: \code{link} (a character string: "identity", "log", "log-1", or "tanh", specifying the link function for the regression model of the copula parameter; if \code{link = NULL} (default), the link function will be the default function for the specified copula family: "log" for Clayton, "identity" for Frank, "log-1" for Gumbel, and "tanh" for Gaussian), and \code{formula} (an object of class \code{\link[stats]{formula}}: a symbolic description of the regression model to be fitted for the copula parameter under the specified link function; if \code{formula = ~ 1} (default), the copula parameter is a constant)}
 
-\item{initial}{a numerical value or a vector of numerical values for the initial values of the copula parameter or the regression coefficients for the copula parameter. If \code{initial = NULL} (default), the initial value is set to be the one corresponding to Kendall's tau being 0.5.}
+\item{initial}{a numeric vector of starting values for the regression coefficients \eqn{\gamma} of the copula parameter, one for each column of the design matrix implied by \code{copula.control$formula} (including the intercept). The values are on the scale of the link function, i.e. before the link is applied to obtain the copula parameter \eqn{\alpha}. If \code{initial = NULL} (default), the intercept is set to the value corresponding to Kendall's tau being 0.5 and all other coefficients are set to 0.}
 }
 \value{
 a list of the following components:
@@ -52,17 +58,20 @@ a list of the following components:
  \item{\code{betaD}: }{a data frame containing the estimates and robust SEs of the regression coefficients for the marginal distribution of the terminal event time.}
  \item{\code{dLambdaD}: }{a data frame containing the estimates and robust SEs of the jumps of the baseline function for the marginal distribution of the terminal event time.}
  \item{\code{thetaD.cov}: }{a matrix containing the variance-covariance matrix of the terminal marginal parameter estimators.}
+ \item{\code{loglik}: }{the pseudo log-likelihood evaluated at the final estimates, used by \code{logLik}, \code{AIC}, and \code{BIC}.}
+ \item{\code{n_obs}: }{the number of subjects used in the fit.}
  \item{\code{call}: }{a list containing the specified values of input arguments \code{time}, \code{death}, \code{status_time}, \code{status_death}, \code{T.fmla}, \code{D.fmla}, \code{copula.family}, and the following two components:}
    \describe{
      \item{\code{copula.link}: }{a list containing three R functions: "h.fun" (the link function used for the copula parameter), "dot.h.fun" (the first-order derivative of "h.fun"), and "ddot.h.fun" (the second-order derivative of "h.fun").}
-     \item{\code{copula.fmla}: }{the specified value of \code{fomula} of the input argument \code{copula.control}.}
+     \item{\code{copula.fmla}: }{the specified value of \code{formula} of the input argument \code{copula.control}.}
    }
  \item{\code{Par2Tau}: }{a list containing two R functions: "tau.alpha" (transformation from the copula parameter to Kendall's tau), and "Dtau.alpha" (the first-order derivative of "tau.alpha" function)}
 }
 }
 \description{
 Perform two-stage PMLE to estimate
-the parameters associated with a copula-based regression models.
+the parameters associated with a copula-based regression models. See
+\code{\link{colonSCR}} for an example dataset included with this package.
 }
 \examples{
 \donttest{
@@ -77,6 +86,19 @@ myfit = PMLE4SCR(BMT, time = "T2", death = "T1",
                   initial = NULL)
 myfit$gamma
 myfit$betaT
+
+# Using the built-in colonSCR dataset (derived from survival::colon,
+# see ?colonSCR for details)
+data(colonSCR)
+myfit2 = PMLE4SCR(colonSCR, time = "time_1", death = "time_2",
+                   status_time = "status_1", status_death = "status_2",
+                   T.fmla = ~ rx + age, D.fmla = ~ rx + age,
+                   copula.family = "Clayton",
+                   copula.control = list(link = NULL, formula = ~ 1),
+                   initial = NULL)
+myfit2$gamma
+myfit2$betaT
+
 }
 
 

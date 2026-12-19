@@ -24,18 +24,18 @@ lln.fun <- function(theta, thetaT = NULL, thetaD = NULL,
   copula.para = h.fun(copula.lp)
   theta = theta[- c(1 : n.para)]
   if (is.null(thetaT)){
-    betaT = theta[c(1 : n.bT)];
+    betaT = theta[seq_len(n.bT)];
     dLambdaT = theta[n.bT + c(1 : n.tk)]
     theta = theta[- c(1 : (n.bT + n.tk))]
   } else {
-    betaT = thetaT[c(1 : n.bT)]
+    betaT = thetaT[seq_len(n.bT)]
     dLambdaT = thetaT[n.bT + c(1 : n.tk)]
   }
   if (is.null(thetaD)){
-    betaD = theta[c(1 : n.bD)]
+    betaD = theta[seq_len(n.bD)]
     dLambdaD = theta[n.bD + c(1 : n.dk)]
   } else {
-    betaD = thetaD[c(1 : n.bD)]
+    betaD = thetaD[seq_len(n.bD)]
     dLambdaD = thetaD[n.bD + c(1 : n.dk)]
   }
 
@@ -105,18 +105,18 @@ dll.fun <- function(theta, thetaT = NULL, thetaD = NULL,
   copula.para = h.fun(copula.lp)
   theta = theta[- c(1 : n.para)]
   if (is.null(thetaT)){
-    betaT = theta[c(1 : n.bT)];
+    betaT = theta[seq_len(n.bT)];
     dLambdaT = theta[n.bT + c(1 : n.tk)]
     theta = theta[- c(1 : (n.bT + n.tk))]
   } else {
-    betaT = thetaT[c(1 : n.bT)]
+    betaT = thetaT[seq_len(n.bT)]
     dLambdaT = thetaT[n.bT + c(1 : n.tk)]
   }
   if (is.null(thetaD)){
-    betaD = theta[c(1 : n.bD)]
+    betaD = theta[seq_len(n.bD)]
     dLambdaD = theta[n.bD + c(1 : n.dk)]
   } else {
-    betaD = thetaD[c(1 : n.bD)]
+    betaD = thetaD[seq_len(n.bD)]
     dLambdaD = thetaD[n.bD + c(1 : n.dk)]
   }
 
@@ -246,18 +246,18 @@ ddlln.fun <- function(theta, thetaT = NULL, thetaD = NULL,
   copula.para = h.fun(copula.lp)
   theta = theta[- c(1 : n.para)]
   if (is.null(thetaT)){
-    betaT = theta[c(1 : n.bT)];
+    betaT = theta[seq_len(n.bT)];
     dLambdaT = theta[n.bT + c(1 : n.tk)]
     theta = theta[- c(1 : (n.bT + n.tk))]
   } else {
-    betaT = thetaT[c(1 : n.bT)]
+    betaT = thetaT[seq_len(n.bT)]
     dLambdaT = thetaT[n.bT + c(1 : n.tk)]
   }
   if (is.null(thetaD)){
-    betaD = theta[c(1 : n.bD)]
+    betaD = theta[seq_len(n.bD)]
     dLambdaD = theta[n.bD + c(1 : n.dk)]
   } else {
-    betaD = thetaD[c(1 : n.bD)]
+    betaD = thetaD[seq_len(n.bD)]
     dLambdaD = thetaD[n.bD + c(1 : n.dk)]
   }
 
@@ -301,12 +301,12 @@ ddlln.fun <- function(theta, thetaT = NULL, thetaD = NULL,
         Funs = dll.para2_funs, d1 = deltaT, d2 = deltaD, u1 = S.Xi, u2 = S.Ci,
         copula.index = copula.index, para = copula.para)
       dll.para2 = matrix(
-          apply((dll.para2 * (dot.h.fun(copula.lp) ^ 2) +
-                  dll.para * ddot.h.fun(copula.lp)) *
-                  Wmat[, rep(1 : n.para, n.para), drop = F] *
-                  Wmat[, rep(1 : n.para, each = n.para), drop = F],
-                2, mean, na.rm = T),
-          byrow = T, nrow = n.para, ncol = n.para)
+        apply((dll.para2 * (dot.h.fun(copula.lp) ^ 2) +
+                 dll.para * ddot.h.fun(copula.lp)) *
+                Wmat[, rep(1 : n.para, n.para), drop = F] *
+                Wmat[, rep(1 : n.para, each = n.para), drop = F],
+              2, mean, na.rm = T),
+        byrow = T, nrow = n.para, ncol = n.para)
       out = dll.para2
       if (is.null(thetaT)){
         dll.u1 = funsData(
@@ -367,15 +367,19 @@ ddlln.fun <- function(theta, thetaT = NULL, thetaD = NULL,
         dll.betaTpara = - dll.u1para * S.Xi * ebZ.T * LambdaT.Xi * Zmat.T *
           dgT.fun(LambdaT.Xi * ebZ.T)
         dll.dLambdaTpara = matrix(
-            apply(dll.dLambdaTpara[, rep(1 : n.tk, n.para)] *
-                    dot.h.fun(copula.lp) * Wmat[, rep(1 : n.para, each = n.tk)],
-                  2, mean, na.rm = T),
-            byrow = T, ncol = n.tk, nrow = n.para)
+          apply(dll.dLambdaTpara[, rep(1 : n.tk, n.para), drop = FALSE] *
+                  dot.h.fun(copula.lp) * Wmat[, rep(1 : n.para, each = n.tk), drop = FALSE],
+                2, mean, na.rm = T),
+          byrow = T, ncol = n.tk, nrow = n.para)
+        if (n.bT == 0) {
+          dll.betaTpara = matrix(numeric(0), nrow = n.para, ncol = 0)
+        } else {
           dll.betaTpara = matrix(
-            apply(dll.betaTpara[, rep(1 : n.bT, n.para)] *
-                    dot.h.fun(copula.lp) * Wmat[, rep(1 : n.para, each = n.bT)],
+            apply(dll.betaTpara[, rep(seq_len(n.bT), n.para), drop = FALSE] *
+                    dot.h.fun(copula.lp) * Wmat[, rep(1 : n.para, each = n.bT), drop = FALSE],
                   2, mean, na.rm = T),
             byrow = T, ncol = n.bT, nrow = n.para)
+        }
         out = rbind(
           cbind(out, dll.betaTpara, dll.dLambdaTpara),
           cbind(t(dll.betaTpara), dll.betaTbetaT, t(dll.dLambdaTbetaT)),
@@ -474,14 +478,18 @@ ddlln.fun <- function(theta, thetaT = NULL, thetaD = NULL,
           dgD.fun(LambdaD.Ci * ebZ.D) * Zmat.D
 
 
-          dll.dLambdaDpara = matrix(
-            apply(dll.dLambdaDpara[, rep(1 : n.dk, n.para)] *
-                    dot.h.fun(copula.lp) * Wmat[, rep(1 : n.para, each = n.dk)],
-                  2, mean, na.rm = T), byrow = T, nrow = n.para, ncol = n.dk)
+        dll.dLambdaDpara = matrix(
+          apply(dll.dLambdaDpara[, rep(1 : n.dk, n.para), drop = FALSE] *
+                  dot.h.fun(copula.lp) * Wmat[, rep(1 : n.para, each = n.dk), drop = FALSE],
+                2, mean, na.rm = T), byrow = T, nrow = n.para, ncol = n.dk)
+        if (n.bD == 0) {
+          dll.betaDpara = matrix(numeric(0), nrow = n.para, ncol = 0)
+        } else {
           dll.betaDpara = matrix(
-            apply(dll.betaDpara[, rep(1 : n.bD, n.para)] *
-                    dot.h.fun(copula.lp) * Wmat[, rep(1 : n.para, each = n.bD)],
+            apply(dll.betaDpara[, rep(seq_len(n.bD), n.para), drop = FALSE] *
+                    dot.h.fun(copula.lp) * Wmat[, rep(1 : n.para, each = n.bD), drop = FALSE],
                   2, mean, na.rm = T), byrow = T, nrow = n.para, ncol = n.bD)
+        }
 
         out22 = rbind(
           cbind(dll.betaDbetaD, t(dll.dLambdaDbetaD)),
@@ -523,11 +531,11 @@ ddll.fun2 <- function(theta, thetaD, Xi, Ci, deltaT, deltaD,
   copula.para = h.fun(copula.lp)
   theta = theta[- c(1 : n.para)]
 
-  betaT = theta[c(1 : n.bT)];
+  betaT = theta[seq_len(n.bT)];
   dLambdaT = theta[n.bT + c(1 : n.tk)]
   theta = theta[- c(1 : (n.bT + n.tk))]
 
-  betaD = thetaD[c(1 : n.bD)]
+  betaD = thetaD[seq_len(n.bD)]
   dLambdaD = thetaD[n.bD + c(1 : n.dk)]
 
   G.all = G.funs(Gfun$T)

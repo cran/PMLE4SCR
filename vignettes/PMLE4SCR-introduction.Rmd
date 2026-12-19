@@ -28,6 +28,10 @@ The package provides two main functions:
 - `PMLE4SCR()`: Two-stage pseudo maximum likelihood estimation
 - `MLE4SCR()`: Simultaneous maximum likelihood estimation
 
+Both functions also support intercept-only marginal models
+(`T.fmla = ~ 1` or `D.fmla = ~ 1`), which are useful for exploring the
+dependence structure between the two events without any covariates.
+
 ## Data
 
 We illustrate the package using the Bone Marrow Transplant (BMT) dataset
@@ -84,14 +88,22 @@ myfit <- PMLE4SCR(BMT, time = "T2", death = "T1",
 
 ### Dependence between relapse and death
 
-The estimated copula parameters and corresponding Kendall's $\tau$ values
-measure the dependence between relapse and death times for each disease group.
-A larger $\tau$ indicates stronger dependence.
+The estimated copula regression coefficients are on the scale of the link
+function (the log link for the Clayton copula).
 
 ```{r gamma}
 knitr::kable(myfit$gamma,
              digits = 3,
              caption = "Table 2: Estimated copula parameters (PMLE)")
+```
+
+Kendall's $\tau$ is easier to interpret. `kendall_tau()` computes it for each
+disease group, with delta-method standard errors and 95% confidence
+intervals. A larger $\tau$ indicates stronger dependence between relapse and
+death.
+
+```{r tau}
+kendall_tau(myfit)
 ```
 
 ### Regression coefficients for relapse (non-terminal event)
@@ -120,6 +132,35 @@ knitr::kable(tab,
              col.names = c("Group", "Estimate", "SE"),
              digits = 3,
              caption = "Table 4: Regression coefficients for death time (PMLE)")
+```
+
+## Visualizing Marginal Survival Curves
+
+`plot()` produces marginal survival curves with pointwise confidence
+intervals directly from a fitted model. By default, the non-terminal and
+terminal curves are drawn as two panels placed side by side. Setting
+`var = "g"` draws one line per disease group:
+
+```{r plot-default, fig.width=8, fig.height=4.5}
+plot(myfit, var = "g")
+```
+
+The `panel` argument controls the layout. Use `panel = "combined"` to
+overlay the non-terminal and terminal curves in a single panel for the
+same covariate profile; covariate groups are then distinguished by
+color, and the event type (relapse vs. death) by line type (solid vs.
+dashed):
+
+```{r plot-combined, fig.width=6, fig.height=5}
+plot(myfit, var = "g", panel = "combined")
+```
+
+Use `panel = "T"` or `panel = "D"` to show only the non-terminal or
+terminal curve, and the `linewidth` argument to adjust the thickness of
+the curves:
+
+```{r plot-single, fig.width=6, fig.height=4.5}
+plot(myfit, var = "g", panel = "T", linewidth = 0.8)
 ```
 
 ## Comparison: PMLE vs Simultaneous MLE
@@ -163,8 +204,30 @@ knitr::kable(comp,
 ```
 
 The two methods produce similar estimates. The PMLE is computationally
-more efficient and robust against copula misspecification for the
-marginal parameters.
+more efficient, and its estimator for the terminal event margin remains
+consistent even when the copula family is misspecified.
+
+## A Second Example: colonSCR
+
+`PMLE4SCR` also includes `colonSCR`, a wide-format dataset derived from
+`survival::colon` (see `?colonSCR` for details), with cancer recurrence
+as the non-terminal event and death as the terminal event. Unlike the
+BMT example above, `colonSCR` includes a continuous covariate (`age`)
+alongside a categorical treatment variable (`rx`).
+
+```{r colonscr-data}
+data(colonSCR)
+head(colonSCR[, c("rx", "age", "time_1", "status_1", "time_2", "status_2")])
+```
+
+```{r colonscr-fit}
+fit_colon <- PMLE4SCR(colonSCR, time = "time_1", death = "time_2",
+                      status_time = "status_1", status_death = "status_2",
+                      T.fmla = ~ rx + age, D.fmla = ~ rx + age,
+                      copula.family = "Clayton",
+                      copula.control = list(formula = ~ 1))
+summary(fit_colon)
+```
 
 ## Reference
 

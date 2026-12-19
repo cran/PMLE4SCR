@@ -20,18 +20,20 @@ fitSPT(data, time, status, formula = ~1, Gfun = "PH")
 \value{
 a list of the following components:
 \describe{
- \item{\code{beta}}{a data frame containing the estimates, model-based standard erors (SE), and robust SEs for regresson coefficients.}
+ \item{\code{beta}}{a data frame containing the estimates, model-based standard errors (SE), and robust SEs for regression coefficients.}
  \item{\code{dLambda}}{a data frame containing the estimates, model-based SEs, and robust SEs for the jumps of the baseline function at observed time points.}
  \item{\code{Lambda}}{a data frame containing the estimates, model-based SEs, and robust SEs for the baseline function at observed time points.}
  \item{\code{varcov}}{a list of two elements: \code{model}, the model-based variance-covariance matrix for all regression and baseline function parameter estimators, and \code{robust}, the robust variance-covariance matrix for parameter estimators.}
  \item{\code{Psi.theta}}{a data frame containing the estimated asymptotic expansion of the NPMLE estimator.}
  \item{\code{call}}{a list containing the specified values of the input arguments.}
  \item{\code{convergence}}{a logical value indicating whether the maximization of the log-likelihood converges or not.}
- \item{\code{niter}}{an interger which is the number of iterations for the maximization of the log-likelihood.}
+ \item{\code{niter}}{an integer which is the number of iterations for the maximization of the log-likelihood.}
+ \item{\code{loglik}}{the maximized log-likelihood.}
 }
 }
 \description{
-Fit a semiparametric transformation regression model, where the unspecified baseline function is estimated via nonparametric maximum likelihood estimation (NPMLE) method.
+Fit a semiparametric transformation regression model, where the unspecified baseline function is estimated via nonparametric maximum likelihood estimation (NPMLE) method. See
+\code{\link{colonSCR}} for an example dataset included with this package.
 }
 \examples{
 \donttest{
@@ -40,6 +42,13 @@ BMT$g <- factor(BMT$g, levels = c(2, 3, 1),
                 labels = c("AML-low", "AML-high", "ALL"))
 fitSPT(BMT, time = "T1", status = "delta1",
        formula = ~ g, Gfun = "PH")$beta
+
+# Using the built-in colonSCR dataset (derived from survival::colon,
+# see ?colonSCR for details) - fitting the terminal (death) margin only
+data(colonSCR)
+fitSPT(colonSCR, time = "time_2", status = "status_2",
+       formula = ~ rx + age, Gfun = "PH")$beta
+
 }
 
 }

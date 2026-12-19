@@ -2,8 +2,8 @@
 #'
 #' @description
 #' Perform two-stage PMLE to estimate
-#' the parameters associated with a copula-based regression models.
-#'
+#' the parameters associated with a copula-based regression models. See
+#' \code{\link{colonSCR}} for an example dataset included with this package.
 #'
 #' @param data a data frame containing variables names specified in \code{time}, \code{death}, \code{status_time}, \code{status_death}, \code{T.fmla}, \code{D.fmla}, and \code{formula} of \code{copula.control}.
 #' @param time a character string specifying the variable name in the \code{data} for the time to a non-terminal event.
@@ -14,8 +14,14 @@
 #' @param D.fmla an object of class \code{\link[stats]{formula}}: a symbolic description of the regression model to be fitted for the marginal distribution of the terminal event time.
 #' @param Gfun a list of two components \code{T} and \code{D}, both character strings specifying the link function in the semiparametric transformation (SPT) regression model for the non-terminal and terminal event times, respectively: "PH" (proportional hazards as the default value) or "PO" (proportional odds).
 #' @param copula.family a character string: "Clayton", "Gumbel", "Frank", or "Gaussian" specifying the copula family to be used for the dependence between the bivariate event times.
-#' @param copula.control a list of two components: \code{link} (a character string: "identity", "log", or "log-1", specifying the link function for the regression model of the copula parameter; if \code{link = NULL} (default), the link function will be the default function for the specified copula family: "log" for Clayton, "identity" for Frank, "log-1" for Gumbel, and "tanh" for Gaussian), and \code{formula} (an object of class \code{\link[stats]{formula}}: a symbolic description of the regression model to be fitted for the copula parameter under the specified link function; if \code{formula = ~ 1} (default), the copula parameter is a constant)
-#' @param initial a numerical value or a vector of numerical values for the initial values of the copula parameter or the regression coefficients for the copula parameter. If \code{initial = NULL} (default), the initial value is set to be the one corresponding to Kendall's tau being 0.5.
+#'   For numerical stability, the copula parameter \eqn{\alpha} is
+#'   restricted during estimation to \eqn{(0, 28]} for Clayton,
+#'   \eqn{[1, 17]} for Gumbel, \eqn{[0, 50]} for Frank, and \eqn{(-1, 1)}
+#'   for Gaussian. These bounds correspond to Kendall's \eqn{\tau} of
+#'   at most about 0.93 (Clayton), 0.94 (Gumbel) and 0.92 (Frank);
+#'   estimates close to a bound should be interpreted with caution.
+#' @param copula.control a list of two components: \code{link} (a character string: "identity", "log", "log-1", or "tanh", specifying the link function for the regression model of the copula parameter; if \code{link = NULL} (default), the link function will be the default function for the specified copula family: "log" for Clayton, "identity" for Frank, "log-1" for Gumbel, and "tanh" for Gaussian), and \code{formula} (an object of class \code{\link[stats]{formula}}: a symbolic description of the regression model to be fitted for the copula parameter under the specified link function; if \code{formula = ~ 1} (default), the copula parameter is a constant)
+#' @param initial a numeric vector of starting values for the regression coefficients \eqn{\gamma} of the copula parameter, one for each column of the design matrix implied by \code{copula.control$formula} (including the intercept). The values are on the scale of the link function, i.e. before the link is applied to obtain the copula parameter \eqn{\alpha}. If \code{initial = NULL} (default), the intercept is set to the value corresponding to Kendall's tau being 0.5 and all other coefficients are set to 0.
 #'
 #' @import trust rlang VineCopula
 #' @importFrom dplyr mutate
@@ -34,10 +40,12 @@
 #'  \item{\code{dLambdaD}: }{a data frame containing the estimates and robust SEs of the jumps of the baseline function for the marginal distribution of the terminal event time.}
 #'  \item{\code{thetaD.cov}: }{a matrix containing the variance-covariance matrix of the terminal marginal parameter estimators.}
 #  \item{\code{naive}}{a list containing naive estimates of \code{betaT}, \code{dLambdaT}, and \code{gamma} by estimating the marginal distribution of the non-terminal event time without the information on the between-event dependence.}
+#'  \item{\code{loglik}: }{the pseudo log-likelihood evaluated at the final estimates, used by \code{logLik}, \code{AIC}, and \code{BIC}.}
+#'  \item{\code{n_obs}: }{the number of subjects used in the fit.}
 #'  \item{\code{call}: }{a list containing the specified values of input arguments \code{time}, \code{death}, \code{status_time}, \code{status_death}, \code{T.fmla}, \code{D.fmla}, \code{copula.family}, and the following two components:}
 #'    \describe{
 #'      \item{\code{copula.link}: }{a list containing three R functions: "h.fun" (the link function used for the copula parameter), "dot.h.fun" (the first-order derivative of "h.fun"), and "ddot.h.fun" (the second-order derivative of "h.fun").}
-#'      \item{\code{copula.fmla}: }{the specified value of \code{fomula} of the input argument \code{copula.control}.}
+#'      \item{\code{copula.fmla}: }{the specified value of \code{formula} of the input argument \code{copula.control}.}
 #'    }
 #'  \item{\code{Par2Tau}: }{a list containing two R functions: "tau.alpha" (transformation from the copula parameter to Kendall's tau), and "Dtau.alpha" (the first-order derivative of "tau.alpha" function)}
 #' }
@@ -54,6 +62,19 @@
 #'                   initial = NULL)
 #' myfit$gamma
 #' myfit$betaT
+#'
+#' # Using the built-in colonSCR dataset (derived from survival::colon,
+#' # see ?colonSCR for details)
+#' data(colonSCR)
+#' myfit2 = PMLE4SCR(colonSCR, time = "time_1", death = "time_2",
+#'                    status_time = "status_1", status_death = "status_2",
+#'                    T.fmla = ~ rx + age, D.fmla = ~ rx + age,
+#'                    copula.family = "Clayton",
+#'                    copula.control = list(link = NULL, formula = ~ 1),
+#'                    initial = NULL)
+#' myfit2$gamma
+#' myfit2$betaT
+#'
 #' }
 #'
 #'
@@ -72,6 +93,8 @@ PMLE4SCR = function(data, time, death, status_time, status_death,
   if (!rlang::is_formula(copula.fmla))
     stop("Argument \"formula\" of \"copula.control\" needs to be a formula.")
 
+  data = as.data.frame(data)
+
   allvars = list(time, death, status_time, status_death)
   allnm = c("time", "death", "status_time", "status_death")
   tmp.index = sapply(allvars, function(x) is.character(x))
@@ -89,6 +112,28 @@ PMLE4SCR = function(data, time, death, status_time, status_death,
                 paste0(allvars[exists.index == FALSE], collapse = ", ")),
          " do not exists in the data.")
 
+  used = data[, allvars, drop = FALSE]
+  if (anyNA(used))
+    stop("Missing values found in: ",
+         paste(unique(allvars[colSums(is.na(used)) > 0]), collapse = ", "),
+         ". Please remove incomplete rows first, e.g. with complete.cases().")
+  if (!all(unlist(data[, c(status_time, status_death)]) %in% c(0, 1)))
+    stop("Arguments \"status_time\" and \"status_death\" must be coded 0/1.")
+  if (any(data[[time]] > data[[death]]))
+    stop("The non-terminal event time (\"time\") must not exceed the ",
+         "terminal event time (\"death\") for any subject.")
+
+  # convert character covariates to factors, so that kendall_tau(),
+  # predict(), and plot() know their levels, and drop factor levels
+  # that do not occur in the data
+  for (v in var.nm) {
+    x = data[[v]]
+    if (is.character(x) || (is.factor(x) && any(table(x) == 0)))
+      data[[v]] = factor(x)
+  }
+
+  original_data = data
+
   dat = data[, allvars]; colnames(dat) = allnm
   N = nrow(dat); col.nm = colnames(dat)
   Xi = dat[, "time"]; Ci = dat[, "death"];
@@ -99,79 +144,17 @@ PMLE4SCR = function(data, time, death, status_time, status_death,
   tk = sort(unique(Xi[deltaT == 1])); n.tk = length(tk)
   dk = sort(unique(Ci[deltaD == 1])); n.dk = length(dk)
 
-  switch(copula.family,
-         "Clayton" = {
-           copula.index = 3; copula.lwr = 0; copula.upr = 28
-           tau.alpha = function(alpha) alpha / (alpha + 2)
-           Dtau.alpha = function(alpha){}
-           body(Dtau.alpha) = D(expression(alpha/(alpha + 2)), "alpha")
-           link.default = "log"
-         },
-         "Frank" = {
-           copula.index = 5;
-           copula.lwr = 0; copula.upr = 50
-           tau.alpha = function(alpha){
-             fun0 = function(t) t / (exp(t) - 1)
-             sapply(alpha, function(a){
-               1 - 4 / a + (4 / a ^ 2) *
-                 integrate(fun0, lower = 0, upper = a)$value
-             })
-           }
-           Dtau.alpha = function(alpha){
-             fun0 = function(t) t / (exp(t) - 1)
-             sapply(alpha, function(a){
-               4 / a ^ 2 + 4 / (a * (exp(a) - 1)) -
-                 (8 / a ^ 3) * integrate(fun0, lower = 0, upper = a)$value
-             })
-           }
-           link.default = "identity"
-         },
-         "Gumbel" = {
-           copula.index = 4;
-           copula.lwr = 1; copula.upr = 17
-           tau.alpha = function(alpha) 1 - 1 / alpha
-           Dtau.alpha = function(alpha) 1 / (alpha ^ 2)
-           link.default = "log-1"
-         },
-         "Gaussian" = {
-           copula.index = 1
-           copula.lwr = - 1; copula.upr = 1
-           tau.alpha = function(alpha) 2 * asin(alpha) / pi
-           Dtau.alpha = function(alpha) 2 / (pi * sqrt(1 - alpha ^ 2))
-           link.default = "tanh"
-         }
-  )
+  cr = copula_register(copula.family)
+  copula.index = cr$copula.index
+  copula.lwr   = cr$copula.lwr
+  copula.upr   = cr$copula.upr
+  tau.alpha    = cr$tau.alpha
+  Dtau.alpha   = cr$Dtau.alpha
+  link.default = cr$link.default
+
   if (is.null(link.fun)) link.fun = link.default
-  switch(link.fun,
-         "identity" = {
-           copula.link = list(h.fun = function(x) {x},
-                              hinv.fun   = function(x) {x},
-                              dot.h.fun = function(x) {rep(1, length(x))},
-                              ddot.h.fun = function(x) {rep(0, length(x))})
-         },
-         "log" = {
-           copula.link = list(h.fun = function(x) {exp(x)},
-                              hinv.fun   = function(x) {log(x)},
-                              dot.h.fun = function(x) {exp(x)},
-                              ddot.h.fun = function(x) {exp(x)})
-         },
-         "log-1" = {
-           copula.link = list(h.fun = function(x) {exp(x) + 1},
-                              hinv.fun   = function(x) log(x - 1),
-                              dot.h.fun = function(x) {exp(x)},
-                              ddot.h.fun = function(x) {exp(x)})
-         },
-         "tanh" = {
-           copula.link = list(h.fun = function(x) {tanh(x)},
-                              dot.h.fun = function(x) {1 - tanh(x) ^ 2},
-                              ddot.h.fun = function(x) {
-                                - 2 * tanh(x) * (1 - tanh(x) ^ 2)
-                              },
-                              hinv.fun = function(x) {
-                                (log(1 + x) - log(1 - x)) / 2
-                              })
-         }
-  )
+  copula.link = link_register(link.fun)
+
   control = list(copula.lwr = copula.lwr, copula.upr = copula.upr)
 
   # Stage I of PMLE: estimate the marginal for death ----
@@ -194,6 +177,10 @@ PMLE4SCR = function(data, time, death, status_time, status_death,
 
   # Naive estimate
   if (!is.null(initial)) {
+    if (!is.numeric(initial) || anyNA(initial) || length(initial) != n.gamma)
+      stop(sprintf(paste0("'initial' must be a numeric vector of length %d ",
+                          "(one starting value per copula regression ",
+                          "coefficient, on the link scale)."), n.gamma))
     copula.initial = initial
   } else {
     copula.initial <- copula.link$hinv.fun(
@@ -237,7 +224,7 @@ PMLE4SCR = function(data, time, death, status_time, status_death,
   # PMLE ----
   # PMLE.ini = c(gamma.naive, thetaT.naive)
   PMLE.ini = c(copula.initial, thetaT.naive)
-  objfun<- function(x){
+  objfun = function(x){
     f = lln.fun(theta = x, thetaT = NULL, thetaD = thetaD.est,
                 Xi, Ci, deltaT, deltaD,
                 Zmat.T, Zmat.D, copula.index, Gfun,
@@ -281,9 +268,9 @@ PMLE4SCR = function(data, time, death, status_time, status_death,
     se = sqrt(diag(theta.cov))[1 : n.gamma])
 
   betaT.summary = data.frame(
-    para = colnames(Zmat.T),
-    est = theta.est[n.gamma + c(1 : n.bT)],
-    se = sqrt(diag(theta.cov))[n.gamma + c(1 : n.bT)])
+    para = if (is.null(colnames(Zmat.T))) character(0) else colnames(Zmat.T),
+    est = theta.est[n.gamma + seq_len(n.bT)],
+    se = sqrt(diag(theta.cov))[n.gamma + seq_len(n.bT)])
 
   dLambdaT.summary = data.frame(
     time = tk,
@@ -291,9 +278,9 @@ PMLE4SCR = function(data, time, death, status_time, status_death,
     se = sqrt(diag(theta.cov))[n.gamma + n.bT + c(1 : n.tk)])
 
   betaD.summary = data.frame(
-    para = colnames(Zmat.D),
-    est = thetaD.est[c(1 : n.bD)],
-    se = sqrt(diag(thetaD.cov))[c(1 : n.bD)])
+    para = if (is.null(colnames(Zmat.D))) character(0) else colnames(Zmat.D),
+    est = thetaD.est[seq_len(n.bD)],
+    se = sqrt(diag(thetaD.cov))[seq_len(n.bD)])
 
   dLambdaD.summary = data.frame(
     time = dk,
@@ -305,17 +292,45 @@ PMLE4SCR = function(data, time, death, status_time, status_death,
   thetaT.cov = theta.cov[n.gamma + c(1 : (n.bT + n.tk)),
                          n.gamma + c(1 : (n.bT + n.tk))]
 
-  list(gamma = gamma.summary, gamma.cov = gamma.cov,
-       betaT = betaT.summary, dLambdaT = dLambdaT.summary,
-       thetaT.cov = thetaT.cov,
-       betaD = betaD.summary, dLambdaD = dLambdaD.summary,
-       thetaD.cov = thetaD.cov,
-       # naive = list(betaT = betaT.naive, dLambdaT = dLambdaT.naive,
-       #              gamma = gamma.naive),
-       call = list(time = time, death = death,
-                   status_time = status_time, status_death = status_death,
-                   T.fmla = T.fmla, D.fmla = D.fmla,
-                   copula.family = copula.family, copula.link = copula.link,
-                   copula.fmla = copula.fmla),
-       Par2Tau = list(tau.alpha = tau.alpha, Dtau.alpha = Dtau.alpha))
+  # Log-likelihood at final estimates
+  # lln.fun returns sum(ll)/N internally, so multiply by N to recover full value
+
+  loglik.val = lln.fun(
+    theta = theta.est, thetaT = NULL, thetaD = thetaD.est,
+    Xi, Ci, deltaT, deltaD,
+    Zmat.T, Zmat.D, copula.index, Gfun,
+    copula.link, Wmat, control) * N
+
+  out = list(
+    gamma      = gamma.summary,
+    gamma.cov  = gamma.cov,
+    betaT      = betaT.summary,
+    dLambdaT   = dLambdaT.summary,
+    thetaT.cov = thetaT.cov,
+    stage2.theta.cov = theta.cov,
+    betaD      = betaD.summary,
+    dLambdaD   = dLambdaD.summary,
+    thetaD.cov = thetaD.cov,
+    loglik     = loglik.val,
+    n_obs      = N,
+    data       = original_data,
+    call = list(
+      time          = time,
+      death         = death,
+      status_time   = status_time,
+      status_death  = status_death,
+      T.fmla        = T.fmla,
+      D.fmla        = D.fmla,
+      copula.family = copula.family,
+      copula.link   = copula.link,
+      copula.link.name = link.fun,
+      copula.fmla   = copula.fmla),
+    fitT           = fitT,
+    fitD           = fitD,
+    unique_times_T = tk,
+    unique_times_D = dk,
+    Par2Tau = list(tau.alpha = tau.alpha, Dtau.alpha = Dtau.alpha))
+
+  class(out) = "PMLE4SCR"
+  out
 }

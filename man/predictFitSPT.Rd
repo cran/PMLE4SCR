@@ -14,7 +14,7 @@ predictFitSPT(obj, newdata)
 \value{
 a list of the following components:
 \describe{
- \item{\code{surv}}{a data frame containing the estimate, model-based standard eror (SE), and robust SE for the survival probabilities for a given data.}
+ \item{\code{surv}}{a data frame containing the estimate, model-based standard error (SE), and robust SE for the survival probabilities for a given data.}
  \item{\code{Psi.surv}}{a data frame containing the estimated asymptotic expansion of the estimator of the survival probabilities.}
 }
 }
@@ -30,6 +30,13 @@ BMT$g <- factor(BMT$g, levels = c(2, 3, 1),
 fit <- fitSPT(BMT, time = "T1", status = "delta1",
               formula = ~ g, Gfun = "PH")
 predictFitSPT(fit, BMT)$surv
+
+# Using the built-in colonSCR dataset
+data(colonSCR)
+fit2 <- fitSPT(colonSCR, time = "time_2", status = "status_2",
+               formula = ~ rx + age, Gfun = "PH")
+predictFitSPT(fit2, colonSCR)$surv
+
 }
 
 
